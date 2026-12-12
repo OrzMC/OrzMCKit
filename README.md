@@ -65,6 +65,7 @@ Windows 的 zip 形状是必须的：`--static-swift-stdlib` 在 Windows 上不�
 orzmc --help                 # 命令总览
 orzmc version                # 工具版本（或全局 orzmc --version）
 orzmc client -v 1.20.4       # 启动客户端（缺失文件自动下载）
+orzmc client -v 1.20.4 -s example.com[:25566]   # 启动后直接联机（参数族按版本自动选）
 orzmc server -t vanilla -v 1.20.4 --nogui   # 部署并启动服务端
 orzmc list                   # 已安装版本
 orzmc remove -v 1.20.4       # 移除版本(脚本里需加 --yes)
