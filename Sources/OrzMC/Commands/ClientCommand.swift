@@ -42,6 +42,12 @@ struct ClientCommand: AsyncCommand {
 
         @Option(name: "root-dir", help: "游戏根目录(默认 ~/minecraft)")
         var rootDir: String?
+
+        @Option(name: "server", short: "s", help: Constants.clientServerHelp.string)
+        var server: String?
+
+        @Option(name: "connect-mode", help: Constants.clientConnectModeHelp.string)
+        var connectMode: String?
     }
 
     var help: String = Constants.clientHelp.string
@@ -60,6 +66,25 @@ struct ClientCommand: AsyncCommand {
         let debug = signature.debug || options.verbose
 
         let resolvedType = try Self.resolveType(signature.type)
+
+        // 客户端直连(契约 B12):非法输入在任何 IO 之前就拒(否则 --json 下会先联网再失败)。
+        let modeOverride = signature.connectMode ?? "auto"
+        guard ClientConnect.modes.contains(modeOverride) else {
+            throw CLIError(
+                "未知的 --connect-mode: \(modeOverride)(可选 \(ClientConnect.modes.joined(separator: "|")))",
+                code: "E_USAGE"
+            )
+        }
+        if signature.server == nil, modeOverride != "auto" {
+            throw CLIError("--connect-mode 需要与 --server/-s 一起使用", code: "E_USAGE")
+        }
+        if let server = signature.server {
+            do {
+                _ = try ClientConnect.parseTarget(server)
+            } catch let error as ClientConnectError {
+                throw CLIError(error.message, code: error.code)
+            }
+        }
 
         // 正版授权（Microsoft 设备码流程）：结果贯穿 ClientInfo（用户名/令牌/uuid/user_type）。
         // 放在版本选择之前：缺 client_id 时快速失败，不触发网络/交互。
@@ -84,6 +109,34 @@ struct ClientCommand: AsyncCommand {
         }
 
         let version = try await console.chooseGameVersion(signature.version, interactive: interactive, refresh: signature.refresh, root: options.resolveRoot(signature.rootDir))
+
+        // 参数族按**已确定**的版本判定;非法组合(如 legacy + IPv6)同样在启动前报错。
+        // 提示一律写 stderr(规范 B12/B11):--json 下 stdout 只能有信封。
+        var connect: ClientConnectResolved?
+        var connectNotices: [String] = []
+        if let server = signature.server {
+            do {
+                let resolved = try ClientConnect.resolve(
+                    requested: server,
+                    version: version.id,
+                    modeOverride: modeOverride
+                )
+                connect = resolved
+                connectNotices = ClientConnect.notices(
+                    mode: resolved.plan.mode,
+                    reason: resolved.plan.reason,
+                    version: version.id
+                )
+            } catch let error as ClientConnectError {
+                throw CLIError(error.message, code: error.code)
+            }
+        }
+        if signature.extractMusic, connect != nil {
+            connectNotices.append("--extract-music 模式下忽略 --server/-s")
+        }
+        for notice in connectNotices {
+            FileHandle.standardError.write(Data("提示: \(notice)\n".utf8))
+        }
 
         // 客户端附加组件（Fabric / Forge）：经对应元数据源解析（提取音乐不需要）。
         var addon: ProfileAddon?
@@ -152,7 +205,8 @@ struct ClientCommand: AsyncCommand {
             maxMem: maxMem,
             jvmArgs: jvmArgs,
             addon: addon,
-            console: console
+            console: console,
+            connect: connect
         )
         // 提取音乐：只确保客户端 jar，解压 .ogg 后退出（不启动）。
         if signature.extractMusic {
@@ -171,6 +225,9 @@ struct ClientCommand: AsyncCommand {
 
         if options.json {
             var data: [String: Any] = ["version": version.id, "username": resolvedUsername, "type": resolvedType.rawValue, "exitCode": code]
+            if let connect {
+                data["connect"] = ["mode": connect.plan.mode, "address": connect.plan.address]
+            }
             if let session {
                 data["authenticated"] = true
                 data["uuid"] = session.uuid

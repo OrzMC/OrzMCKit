@@ -47,6 +47,10 @@ public struct ClientInfo: Sendable {
     /// 无控制台的前端（GUI）用它显示客户端控制台；CLI 为 `nil`（终端自己就是控制台）。
     /// 与 `ServerInfo.onServerLog` 对称。
     public var onClientLog: (@Sendable (String) -> Void)?
+
+    /// 客户端直连目标（`-s`，契约 B12）：已解析好的目标 + 要追加的游戏参数；`nil` = 不直连。
+    /// 解析 / 校验在 CLI 层完成（非法目标必须在使用任何 IO 之前报 `E_USAGE`）。
+    public var connect: ClientConnectResolved?
     
     public init(
         version: Version,
@@ -67,7 +71,8 @@ public struct ClientInfo: Sendable {
         jvmArgs: [String] = [],
         addon: ProfileAddon? = nil,
         console: (any Console)? = nil,
-        onClientLog: (@Sendable (String) -> Void)? = nil
+        onClientLog: (@Sendable (String) -> Void)? = nil,
+        connect: ClientConnectResolved? = nil
     ) {
         self.version = version
         self.username = username
@@ -88,5 +93,6 @@ public struct ClientInfo: Sendable {
         self.addon = addon
         self.console = console
         self.onClientLog = onClientLog
+        self.connect = connect
     }
 }

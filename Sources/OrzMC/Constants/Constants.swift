@@ -31,6 +31,8 @@ enum Constants: String {
     case clientUsernameHelp = "登录用户名"
     case clientMinMemHelp = "客户端运行使用的最小内存，默认为："
     case clientMaxMemHelp = "客户端运行使用的最大内存，默认为："
+    case clientServerHelp = "启动后直接联机(host[:port]；缺省端口 25565)"
+    case clientConnectModeHelp = "直连参数族：auto/quick-play/legacy(调试/旧版本逃生阀)"
     
     // Server
     case serverHelp = "服务端相关"

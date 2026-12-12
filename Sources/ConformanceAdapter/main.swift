@@ -137,6 +137,18 @@ func opPlanClientLaunch(_ given: [String: Any]) throws -> [String: Any] {
     if let username = optionsInput?["username"] as? String { options.username = username }
     if let minMem = optionsInput?["minMem"] as? String { options.minMem = minMem }
     if let maxMem = optionsInput?["maxMem"] as? String { options.maxMem = maxMem }
+    // 客户端直连（B12）：目标 → 参数族 → 追加到 game 末尾（`given.connect` 可选）。
+    if let connectInput = given["connect"] as? [String: Any] {
+        do {
+            options.connect = try ClientConnect.resolve(
+                requested: connectInput["requested"] as? String ?? "",
+                version: version.id,
+                modeOverride: connectInput["mode"] as? String ?? "auto"
+            )
+        } catch let error as ClientConnectError {
+            throw fail(error.code, error.message)
+        }
+    }
 
     let plan = GamePlan.planClientLaunch(
         version: version,
@@ -159,6 +171,16 @@ func opPlanClientLaunch(_ given: [String: Any]) throws -> [String: Any] {
         "memory": ["min": plan.memory.min, "max": plan.memory.max],
         "tokens": plan.tokens,
         "features": plan.features,
+        "connect": plan.connect.map { connect -> Any in
+            [
+                "requested": connect.requested,
+                "mode": connect.mode,
+                "reason": connect.reason,
+                "host": connect.host,
+                "port": connect.port,
+                "address": connect.address,
+            ]
+        } ?? NSNull(),
     ]
 }
 

@@ -118,7 +118,9 @@ extension AsyncCommand {
 
 // 各命令声明可自描述（实现来自上面的 `AsyncCommand` 扩展）。
 extension ClientCommand: CapabilityDescribing {
-    var capabilityEnums: [String: [String]] { ["type": ["vanilla", "fabric", "forge"]] }
+    var capabilityEnums: [String: [String]] {
+        ["type": ["vanilla", "fabric", "forge"], "connect-mode": ["auto", "quick-play", "legacy"]]
+    }
 }
 extension ServerCommand: CapabilityDescribing {
     var capabilityEnums: [String: [String]] {
