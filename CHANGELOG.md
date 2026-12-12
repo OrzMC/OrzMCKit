@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/OrzMC/OrzMCKit/compare/v0.21.1...v0.22.0) (2026-12-12)
+
+
+### Features
+
+* **client:** 支持 -s/--server 启动后直接联机 ([#107](https://github.com/OrzMC/OrzMCKit/issues/107)) ([dcb91a3](https://github.com/OrzMC/OrzMCKit/commit/dcb91a3b01cfd38810fc9c5cf56e19cdc4ab7021))
+
 ## [0.21.1](https://github.com/OrzMC/OrzMCKit/compare/v0.21.0...v0.21.1) (2026-12-11)
 
 
