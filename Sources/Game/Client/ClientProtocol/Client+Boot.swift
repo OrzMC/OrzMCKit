@@ -103,6 +103,8 @@ extension Client {
         }
         // Fabric loader profile 的附加游戏参数（通常在末位追加）
         let extraGameArgs = self.fabricClientGameArgs()
+        // 客户端直连（契约 B12）：位置固定在 game 参数末尾（version JSON → loader addon → connect）。
+        let connectArgs = clientInfo.connect?.args ?? []
         
         var mainClass = gameInfo.mainClass
         if let fabricMainClass = self.fabricClientMainClass() {
@@ -117,7 +119,8 @@ extension Client {
             jvmArgsArray,
             [mainClass],
             gameArgsArray,
-            extraGameArgs
+            extraGameArgs,
+            connectArgs
         ].joined()).forEach { arg in
             
             let matches = regex.matches(in: arg, range: NSRange(location: 0, length: arg.count))

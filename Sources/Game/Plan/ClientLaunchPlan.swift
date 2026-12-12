@@ -20,6 +20,8 @@ public struct ClientLaunchPlan: Sendable, Equatable {
     public let memory: Memory
     public let tokens: [String: String]
     public let features: [String: Bool]
+    /// 客户端直连目标（`-s`，契约 B12）；未指定时为 `nil`。
+    public let connect: ClientConnectPlan?
 }
 
 /// 计划输入：版本 JSON 的**子集**（解耦生成 schema，便于离线一致性校验）。
@@ -147,6 +149,8 @@ public struct LaunchOptions: Sendable, Equatable {
     public var userType: String
     public var launcherName: String
     public var launcherVersion: String
+    /// 已解析的直连结果（CLI / 适配器解析完再交给计划；计划本身不再做 IO 或报错）。
+    public var connect: ClientConnectResolved?
 
     public init(
         username: String = "guest",
@@ -156,7 +160,8 @@ public struct LaunchOptions: Sendable, Equatable {
         accessToken: String = "0",
         userType: String = "legacy",
         launcherName: String = "orzmc",
-        launcherVersion: String = "0.1"
+        launcherVersion: String = "0.1",
+        connect: ClientConnectResolved? = nil
     ) {
         self.username = username
         self.minMem = minMem
@@ -166,6 +171,7 @@ public struct LaunchOptions: Sendable, Equatable {
         self.userType = userType
         self.launcherName = launcherName
         self.launcherVersion = launcherVersion
+        self.connect = connect
     }
 }
 
@@ -210,18 +216,20 @@ public extension GamePlan {
         let gameRaw = version.arguments != nil
             ? collect(version.arguments?.game ?? [], platform: platform, features: features)
             : (version.minecraftArguments ?? "").split(separator: " ").map(String.init)
+        let gameArgs = gameRaw.map { substitute($0, tokens) } + (options.connect?.args ?? [])
 
         return ClientLaunchPlan(
             executable: layout.javaExecutable ?? "",
             cwd: layout.clientDir,
             mainClass: version.mainClass ?? "net.minecraft.client.main.Main",
             jvmArgs: jvmRaw.map { substitute($0, tokens) },
-            gameArgs: gameRaw.map { substitute($0, tokens) },
+            gameArgs: gameArgs,
             classpath: classpath,
             classpathString: classpath.joined(separator: separator),
             memory: .init(min: options.minMem, max: options.maxMem),
             tokens: tokens,
-            features: features
+            features: features,
+            connect: options.connect?.plan
         )
     }
 }
