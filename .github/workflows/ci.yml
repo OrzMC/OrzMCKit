@@ -13,16 +13,30 @@ on:
     # （2026-10-18 实测：一天 11 次）。
     branches-ignore:
       - "release-please--**"
+  # 夜间主架构（Apple Silicon）完整回归：日常 PR/push 走 Intel 池，这里每天在
+  # macos-26（arm64）上重跑同一套 macOS job，保留主架构原生编译/测试 + arm64→x86_64
+  # 交叉编译验证（详见 docs/ci-runners.md）。
+  schedule:
+    - cron: "23 19 * * *"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "覆盖 macOS runner 标签（留空 = macos-15-intel；可填 macos-26 / macos-26-intel）"
+        required: false
+        type: string
+        default: ""
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # event_name 进 group：schedule 夜间回归不应取消 main push 的 CI。
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   test:
     # 只用标准 GitHub-hosted runner；勿改 `-large`/`-xlarge`（larger runner，即使 public 也计费）。
-    runs-on: macos-15
+    # 日常 PR/push 用标准 Intel 池 macos-15-intel；schedule 强制主架构 macos-26（见 docs/ci-runners.md）。
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-26' || (inputs.runner || 'macos-15-intel') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -35,9 +49,11 @@ jobs:
           path: |
             .build
             ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-debug-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          # key 带 runner.arch：日常 Intel 与夜间 arm64 各用各的 .build/SwiftPM 缓存，
+          # 避免跨架构恢复失效或互相驱逐。
+          key: spm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', 'Package.swift') }}
           restore-keys: |
-            spm-${{ runner.os }}-debug-
+            spm-${{ runner.os }}-${{ runner.arch }}-debug-
 
       - name: Toolchain
         run: swift --version
@@ -62,8 +78,10 @@ jobs:
   # 两件事都做:① 产物 minos 必须 ≤ 13(谁把 platforms 抬到 14 就红);
   #            ② x86_64 交叉编译(抓 arm64-only 写法;插件是 x86_64 可执行文件,所以要先装 Rosetta)。
   platform:
-    runs-on: macos-15
-    timeout-minutes: 25
+    # 日常在 Intel 上验证声明下限 + native minos + x86_64 产物；schedule 在 arm64 上
+    # 额外保留 arm64→x86_64 交叉编译门禁（见 docs/ci-runners.md）。
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-26' || (inputs.runner || 'macos-15-intel') }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -132,8 +150,8 @@ jobs:
   # 用**本实现的 capabilities 输出**反向验证 docs/spec/parity.json 里声明的状态
   # (标 parity 必须真有该命令,标 na 不许有),防止「台账写得好、实现悄悄漂移」。
   ledger:
-    runs-on: macos-15
-    timeout-minutes: 20
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-26' || (inputs.runner || 'macos-15-intel') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Checkout parent (spec + ledger)
@@ -240,7 +258,7 @@ jobs:
   windows:
     # 只在 main 与手动触发时跑（一次 13 分钟），且**只在源码/依赖/工作流变更时**跑：
     # 指针 bump、文档提交不触发（实测一天 15 次 main push 里多数与源码无关）。
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -415,7 +433,8 @@ jobs:
   # 单测跑不到的东西(进程退出码、非 TTY、真实文件落点)由它兜住。
   cli-acceptance:
     # 只用标准 GitHub-hosted runner；勿改 `-large`/`-xlarge`（larger runner，即使 public 也计费）。
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-26' || (inputs.runner || 'macos-15-intel') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -435,9 +454,11 @@ jobs:
           path: |
             .build
             ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-debug-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          # key 带 runner.arch：日常 Intel 与夜间 arm64 各用各的 .build/SwiftPM 缓存，
+          # 避免跨架构恢复失效或互相驱逐。
+          key: spm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', 'Package.swift') }}
           restore-keys: |
-            spm-${{ runner.os }}-debug-
+            spm-${{ runner.os }}-${{ runner.arch }}-debug-
 
       - name: Build orzmc
         run: swift build -c debug --product orzmc
@@ -447,7 +468,8 @@ jobs:
 
   conformance:
     # 只用标准 GitHub-hosted runner；勿改 `-large`/`-xlarge`（larger runner，即使 public 也计费）。
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-26' || (inputs.runner || 'macos-15-intel') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -458,9 +480,11 @@ jobs:
           path: |
             .build
             ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-debug-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          # key 带 runner.arch：日常 Intel 与夜间 arm64 各用各的 .build/SwiftPM 缓存，
+          # 避免跨架构恢复失效或互相驱逐。
+          key: spm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', 'Package.swift') }}
           restore-keys: |
-            spm-${{ runner.os }}-debug-
+            spm-${{ runner.os }}-${{ runner.arch }}-debug-
 
       - name: Checkout parent (fixtures + runner)
         uses: actions/checkout@v4
