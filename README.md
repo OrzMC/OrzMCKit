@@ -12,6 +12,7 @@ Swift 工具集与 `orzmc` CLI：Minecraft 客户端启动 / 服务端部署的*
 规则、证据与复跑命令见父仓库
 [`docs/platform-support.md`](https://github.com/OrzMC/OrzMC/blob/main/docs/platform-support.md)；
 CI 的 `platform` job 会验「声明下限 = 13」+「native minos ≤ 13」+「x86_64 能编」。
+macOS runner 策略（日常 `macos-15-intel` + 每日 `macos-26` 主架构回归）见 [`docs/ci-runners.md`](docs/ci-runners.md)。
 
 - **引擎库**：`Game`（版本解析、规范布局、下载、托管 JRE、受管进程、启动计划）、`Fabric`。
 - **可执行**：`orzmc` CLI（与 [Python 实现 `orzmc`](https://github.com/OrzMC/OrzPythonMC) 共用
