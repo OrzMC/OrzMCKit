@@ -183,11 +183,12 @@ jobs:
         run: python3 scripts/verify/portability.py
 
   # Linux 构建与验收(决策 D14:Swift CLI 收敛为唯一跨平台实现)。
-  # 用官方 `swift:6.0` 容器与 `// swift-tools-version:6.0` 对齐;与 macOS job 同门禁:
+  # 用官方 `swift:6.2` 容器（swift-nio 2.106.1 需要 Swift tools ≥ 6.1；包自身
+  # 仍是 `swift-tools-version:6.0`）;与 macOS job 同门禁:
   # 编译 + 单测 + CLI 行为验收(父仓库 `scripts/accept/cli.py`,真实进程)。
   linux:
     runs-on: ubuntu-latest
-    container: swift:6.0
+    container: swift:6.2
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

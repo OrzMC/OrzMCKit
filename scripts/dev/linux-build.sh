@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 TASK="${1:-all}"
-IMAGE="${SWIFT_IMAGE:-swift:6.0}"
+IMAGE="${SWIFT_IMAGE:-swift:6.2}"
 
 if [[ "$TASK" == "lint" ]]; then
     exec python3 scripts/verify/portability.py
